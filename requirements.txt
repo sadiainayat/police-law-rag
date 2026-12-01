@@ -1,0 +1,13 @@
+# Python 3.11. Versions are the ones this project was installed and tested with.
+docling==2.155.0
+docling-core==2.108.0
+rapidocr==3.10.0
+onnxruntime==1.32.0
+torch==2.15.0
+torchvision==0.29.2
+pymupdf>=1.24
+chromadb==1.5.9
+google-genai==3.6.1
+python-dotenv==1.2.4
+streamlit==1.67.0
+pytest==9.2.0

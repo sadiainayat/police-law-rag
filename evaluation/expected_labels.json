@@ -1,0 +1,22 @@
+{
+  "Pakistan Penal Code": ["sectioned", "paragraph"],
+  "Police Order, 2002.pdf": ["sectioned", "paragraph"],
+  "Prevention of Electronic Crimes": ["sectioned", "paragraph"],
+  "Qanun-e-Shahadat": ["sectioned", "paragraph"],
+  "LRR 107": ["scanned", "table", "paragraph"],
+  "LRR 135": ["table", "paragraph"],
+  "AMENDMENTS IN THE POLICE RULES, 1934": ["scanned"],
+  "Khyber Pakhtunkhwa Police Act": ["sectioned", "paragraph"],
+  "Balochistan Police Act 2011": ["sectioned", "paragraph"],
+  "Information Technology Carde": ["scanned", "table"],
+  "Standing Order No. 02": ["scanned"],
+  "Hotel Information Form": ["key_value"],
+  "Amendments in Police Rules 1934.pdf": ["table"],
+  "Explosives Regulations 2026. Urdu": ["unsupported_text"],
+  "Career planning": ["paragraph", "hybrid"],
+  "Social_Indicators_of_Pakistan_2016": ["table", "hybrid"],
+  "PPC 302 Appeal": ["paragraph"],
+  "PPC 489-F Bail": ["paragraph"],
+  "Criminal Appeal-27-2026": ["paragraph"],
+  "Cr.Appeal_1038": ["paragraph"]
+}
