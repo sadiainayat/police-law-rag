@@ -21,7 +21,7 @@ Mistral Ministral 3 8B on Bedrock → answer with document and page citations.
 Needs Python 3.11 (Windows PowerShell shown). No GPU required.
 
 ```powershell
-cd RAG_PROJECT
+cd police-law-rag
 py -3.11 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
