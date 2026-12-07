@@ -18,8 +18,10 @@ def analyze_pages(path):
             area = abs(page.rect) or 1
             coverage = min(1.0, sum(abs(pymupdf.Rect(i["bbox"]) & page.rect) for i in page.get_image_info()) / area)
             scanned = len(text) < 80 and coverage > 0.3
-            # Text converted to vector outlines has neither a text layer nor images.
-            outlined = len(text) < 20 and coverage <= 0.3 and len(page.get_drawings()) > 200
+            # Text converted to vector outlines has neither a text layer nor images. Such pages often keep only a
+            # running header and page number as real text (KP Police Act 2017: about 60 characters on a full page
+            # of outlined body text), so the limit has to be above a header, not just near zero.
+            outlined = len(text) < 150 and coverage <= 0.3 and len(page.get_drawings()) > 200
             pages.append({
                 "page": number,
                 "native_chars": len(text),

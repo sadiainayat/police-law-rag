@@ -7,6 +7,7 @@ from chunking.chunking_router import CHUNKER_VERSION, route_and_chunk
 from embeddings.embedding_generator import EmbeddingGenerator, QuotaExhausted
 from gateway.pdf_extractor import EXTRACTOR_VERSION, GATEWAY_VERSION, extract_document, file_sha256
 from generation.answer_generator import AnswerGenerator
+from retrieval.hybrid_retriever import AdvancedRetriever
 from retrieval.retriever import Retriever
 from vector_db.chroma_store import ChromaStore
 
@@ -27,8 +28,11 @@ class RAGPipeline:
         self.s = settings
         self.store = ChromaStore(settings)
         self.embedder = embedder or EmbeddingGenerator(settings)
-        self.retriever = Retriever(self.store, self.embedder, settings)
         self.generator = generator or AnswerGenerator(settings)
+        if settings.retriever == "basic":
+            self.retriever = Retriever(self.store, self.embedder, settings)
+        else:  # the same Ministral client that writes answers also classifies and rewrites queries
+            self.retriever = AdvancedRetriever(self.store, self.embedder, settings, llm=self.generator)
 
     def signature(self):
         return f"e{EXTRACTOR_VERSION}-g{GATEWAY_VERSION}-c{CHUNKER_VERSION}-{self.s.chunk_tokens}-{self.s.chunk_overlap}-u{int(self.s.index_urdu_text)}"
@@ -44,7 +48,7 @@ class RAGPipeline:
             try:
                 report[self._ingest_one(path, doc_id)].append(doc_id)
             except QuotaExhausted as exc:
-                log.error("Daily Gemini quota exhausted. Run ingest again later; cached work is kept. %s", exc)
+                log.error("Bedrock quota exhausted. Run ingest again later; cached work is kept. %s", exc)
                 report["pending"] = [doc_id_for(f, self.s.input_dir) for f in files[i:]]
                 break
             except Exception as exc:
@@ -96,5 +100,10 @@ class RAGPipeline:
         return gone
 
     def ask(self, question, top_k=None, documents=None, content_types=None):
-        hits = self.retriever.retrieve(question, top_k, documents, content_types)
-        return {**self.generator.answer(question, hits), "retrieved": hits}
+        hits, trace = self.retriever.retrieve_with_trace(question, top_k, documents, content_types)
+        result = self.generator.answer(question, hits)
+        # Problems found while retrieving (a model that was down, a reranker that did not load) must reach the user.
+        notes = [*trace.get("warnings", []), *([result["warning"]] if result.get("warning") else [])]
+        if notes:
+            result["warning"] = " | ".join(notes)
+        return {**result, "retrieved": hits, "trace": trace}

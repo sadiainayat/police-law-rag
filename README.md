@@ -1,7 +1,7 @@
-# Police & Law RAG (Docling + Gemini + ChromaDB)
+# Police & Law RAG (Docling + Amazon Bedrock + ChromaDB)
 
-PDFs → gateway (layout + classification) → chunking router → `gemini-embedding-001` → ChromaDB → retrieval →
-Gemini Flash → answer with document and page citations.
+PDFs → gateway (layout + classification) → chunking router → Titan Text Embeddings v2 (`amazon.titan-embed-text-v2:0`) → ChromaDB → retrieval →
+Mistral Ministral 3 8B on Bedrock → answer with document and page citations.
 
 ## Architecture
 
@@ -11,9 +11,9 @@ Gemini Flash → answer with document and page citations.
 | Extraction | `gateway/pdf_extractor.py` | Docling for layout and tables, RapidOCR for scanned pages, PyMuPDF text as fallback |
 | Classification | `gateway/document_classifier.py` | Rules only (no LLM calls), at element, page and document level |
 | Chunking | `chunking/` | Router picks recursive, structural or table chunking per element run |
-| Embedding | `embeddings/` | Batched, throttled, retried, L2-normalised, cached in SQLite |
+| Embedding | `embeddings/` | Titan v2, parallel requests, throttled, retried, L2-normalised, cached in SQLite |
 | Storage | `vector_db/` | Persistent Chroma plus a document registry for incremental ingestion |
-| Retrieval | `retrieval/` | Dense search, plus literal section-number and table passes |
+| Retrieval | `retrieval/` | Query classifier, rewriting, hybrid vector + keyword search, BGE reranker, parent-child context (below) |
 | Answers | `generation/` | Grounded prompt, citations mapped to pages, model fallback |
 
 ## Install
@@ -28,21 +28,29 @@ py -3.11 -m venv .venv
 
 The first extraction downloads Docling and OCR models (internet needed once).
 
-## Configure the Gemini key
+## Configure the Bedrock key
 
-1. Create a key at <https://aistudio.google.com/apikey>.
-2. `copy .env.example .env` and set `GEMINI_API_KEY=...`.
+1. In the Amazon Bedrock console, generate a long-term API key.
+2. `copy .env.example .env` and set `AWS_BEARER_TOKEN_BEDROCK=...` and `AWS_REGION=...` (a region where both
+   `mistral.ministral-3-8b-instruct` and `amazon.titan-embed-text-v2:0` are available, e.g. `us-east-1`).
 
 `.env` is git-ignored. Never put the key in code. All other settings (chunk size, overlap, top-k, models,
 rate limits) are listed in `.env.example`.
 
-**Privacy:** ingestion sends all chunk text to Google, and questions send retrieved passages. Check that this is
-acceptable for your documents, and check Google's current Gemini API terms on data use, especially for the free tier.
+**Privacy:** ingestion sends all chunk text to Amazon Bedrock, and questions send retrieved passages. Check that
+this is acceptable for your documents and that the chosen AWS region meets your data-residency needs.
+
+## The 100 project documents
+
+All 100 PDFs live in one folder, `documents\input\` (included in the repository: about 200 MB). `documents\selected_documents.csv`
+lists each file with its category, page count and scanned pages. The set is the 20 documents used for early
+testing plus 80 more, spread across all 15 source categories. Exact duplicates, Urdu-script files (except one kept as
+a test case) and documents over 120 pages were left out, except for those already in the first 20. About
+21 documents are mostly scanned, so OCR is exercised. Put more PDFs in the same folder and `ingest` picks them up.
 
 ## Run
 
 ```powershell
-.venv\Scripts\python main.py sample              # copy the 20 sample PDFs into documents\input
 .venv\Scripts\python main.py analyze             # extract, classify, chunk (no API calls)
 .venv\Scripts\python main.py ingest              # embed and store (new or changed files only)
 .venv\Scripts\python main.py status
@@ -55,6 +63,13 @@ acceptable for your documents, and check Google's current Gemini API terms on da
 `analyze` writes `extracted_data/gateway_report.json` (classification and warnings per document) and
 `extracted_data/chunks_preview.jsonl` (every chunk). Read them after adding new kinds of PDF.
 
+## Exporting answers
+
+In the web app, each answer has **PDF**, **Word**, **Excel** and **CSV** download buttons (`export/exporters.py`).
+Every file holds the question, answer, cited sources with pages, model, date, any warning shown on screen and a
+reminder to check the cited pages. PDF and Word keep bold text, lists and tables; Excel has an Answer sheet and a
+Sources sheet; CSV is a single row. Text is never written as a spreadsheet formula.
+
 ## Persistence and incremental ingestion
 
 - Vectors, registry and embedding cache live in `chroma_db/`. Back it up or delete it to start over.
@@ -65,6 +80,37 @@ acceptable for your documents, and check Google's current Gemini API terms on da
 - Changing chunk settings re-chunks on the next ingest. Changing the embedding model or size needs a new
   `COLLECTION` or `DB_DIR`.
 
+## Retrieval pipeline
+
+```
+user query -> query classifier (Ministral) -> vague: rewrite | complex: multi-query | normal: pass
+           -> metadata filter -> vector search (Titan + Chroma) + keyword search (BM25)
+           -> merge, top 50 -> BGE cross-encoder reranker -> top 5 chunks
+           -> parent-child expansion -> Ministral -> grounded answer with citations
+```
+
+| Stage | File | What it does |
+|---|---|---|
+| Classifier, rewrite, multi-query | `retrieval/query_analysis.py` | One short Ministral call labels the question. Vague ones are rewritten with general topic words; complex ones are split into sub-queries. Rewrites and sub-queries that add numbers, years or placeholders the user did not write are dropped (an 8B model invents them). The original question is always searched too. If the model is down, simple rules take over and a warning is shown. |
+| Metadata filter | `retrieval/retriever.py` | Optional document and content-type filters, applied to both searches. Contents pages are excluded unless asked for. |
+| Vector search | `vector_db/chroma_store.py` | Titan embeddings, cosine similarity, 50 candidates per query. |
+| Keyword search | `retrieval/keyword_search.py` | BM25 over all chunks, in memory, rebuilt automatically after ingestion. Finds exact tokens such as `489-F`. |
+| Merge | `retrieval/hybrid_retriever.py` | Reciprocal rank fusion of all lists, capped at 50. |
+| Reranker | `retrieval/reranker.py` | `BAAI/bge-reranker-base` reads query and chunk together and keeps the best 5. Runs locally on the CPU. |
+| Parent-child | `retrieval/parent_child.py` | Each top chunk is widened with the neighbouring chunks of the same section, so the model sees the whole provision. Touching hits are merged; overlaps are not repeated. |
+
+- Every stage is recorded in a trace: `main.py ask "..." --trace`, or "How the passages were found" in the web app.
+- Anything that fails is reported as a warning, never hidden: for example "Reranker unavailable: used the merged order".
+- Settings are in `.env.example` (`RETRIEVER=basic` switches back to plain vector search).
+- First use needs the reranker model (1.1 GB). On a slow connection run `python scripts/download_reranker.py`, which
+  downloads it in parallel pieces into `models/` and checks its checksum.
+- Cost per question: one classifier call, one more call for vague or complex questions, one embedding per searched
+  query, the local reranker, and the answer call.
+- Speed (measured on an 8-core CPU laptop, no GPU): about 25 seconds per question before the answer is written, of
+  which about 22 seconds is the reranker scoring 50 chunks. Options that were tried on real candidate pools:
+  int8 compression halves the time but changed the top chunk in 2 of 6 questions; shorter text (384 tokens) changed
+  it in 2 of 6; scoring 30 chunks instead of 50 (`CANDIDATE_K=30`) took about 15 seconds and kept the top chunk in
+  6 of 6 but changed some lower picks. The defaults favour accuracy. A GPU or a hosted reranker would remove the wait.
 ## Scaling to all 249 PDFs
 
 No code change is needed:
@@ -78,8 +124,14 @@ $env:INPUT_DIR = "E:\path\to\pdfs"
 Plan for it:
 - **Time:** the corpus is about 10,300 pages (about 1,500 scanned). CPU extraction will take many hours.
   Run it in stages with `--limit`; finished work is cached.
-- **Quota:** expect well over 10,000 chunks. Free-tier daily embedding limits will not cover that in one day;
-  a paid tier is advisable. Check your limits in AI Studio and set `EMBED_RPM` / `EMBED_TPM`.
+- **Embedding rate:** expect well over 10,000 chunks, and Titan v2 takes one text per request. Bedrock throttles
+  embedding models by requests per minute. Check your account's limit in Service Quotas, set `EMBED_RPM` to it,
+  and raise `EMBED_WORKERS` (parallel requests) to speed ingestion up. Throttled calls are retried.
+- **Embedding settings:** `EMBEDDING_DIM` can be 1024 (default), 512 or 256; smaller vectors use less storage and
+  can lose some accuracy. Changing it needs a new `COLLECTION` or `DB_DIR` and a full re-ingest. Titan accepts at
+  most 8,192 tokens per input, far above the chunk size.
+- **Languages:** Titan v2 is optimised for English; AWS lists Urdu among its supported languages, but quality
+  there has not been tested on this corpus.
 - **Memory and disk:** `PAGE_BATCH` limits pages processed at once.
 
 ## Testing and evaluation
@@ -90,7 +142,7 @@ Plan for it:
 .venv\Scripts\python -m evaluation.evaluate_retrieval --online      # plus retrieval and answers (uses quota)
 ```
 
-- Unit tests replace Gemini with stand-ins, so they test plumbing, not model quality.
+- Unit tests replace Bedrock with stand-ins, so they test plumbing, not model quality.
 - "Extraction recall" compares output words with the PDF text layer. It is not an accuracy measure for scans.
 - Classification labels in `evaluation/expected_labels.json` were assigned by hand and are few.
 - Sample questions (paragraph, table, section, multi-document, absent) are in `evaluation/queries.json`.

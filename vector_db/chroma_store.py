@@ -72,3 +72,33 @@ class ChromaStore:
 
     def count(self):
         return self.collection.count()
+
+    # reading chunks back (keyword index, parent-child expansion) -----------
+    def all_chunks(self, page=500):
+        """Every stored chunk as {id, text, metadata}. Used to build the keyword index."""
+        out, offset = [], 0
+        while True:
+            res = self.collection.get(include=["documents", "metadatas"], limit=page, offset=offset)
+            if not res["ids"]:
+                return out
+            out += [{"id": i, "text": d, "metadata": m}
+                    for i, d, m in zip(res["ids"], res["documents"], res["metadatas"])]
+            offset += len(res["ids"])
+
+    def neighbours(self, doc_id, indices):
+        """Chunks of one document by chunk_index, in reading order."""
+        wanted = sorted(set(indices))
+        if not wanted:
+            return []
+        res = self.collection.get(where={"$and": [{"doc_id": doc_id}, {"chunk_index": {"$in": wanted}}]},
+                                  include=["documents", "metadatas"])
+        rows = [{"id": i, "text": d, "metadata": m}
+                for i, d, m in zip(res["ids"], res["documents"], res["metadatas"])]
+        return sorted(rows, key=lambda r: r["metadata"]["chunk_index"])
+
+    def fingerprint(self):
+        """Changes whenever a document is added, replaced or removed; lets caches know to rebuild."""
+        with closing(sqlite3.connect(self.registry)) as db:
+            row = db.execute("SELECT COUNT(*), COALESCE(MAX(updated), 0) FROM documents WHERE collection=?",
+                             (self.s.collection,)).fetchone()
+        return self.count(), row[0]

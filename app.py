@@ -1,18 +1,31 @@
 """Streamlit UI: streamlit run app.py"""
+import logging
 import re
+from datetime import datetime
 
 import streamlit as st
 
 from config.settings import get_settings, setup_logging
+from export.branding import POLICE_NAME, header_html, logo_path
+from export.exporters import FORMATS, file_name
+from generation.answer_generator import label
 from pipeline import RAGPipeline, discover
 
-st.set_page_config(page_title="Police & Law RAG", layout="wide")
+CREST = str(logo_path("police")) if logo_path("police") else None
+st.set_page_config(page_title=f"Police & Law RAG | {POLICE_NAME}", page_icon=CREST, layout="wide")
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner="Loading the search models (about a minute the first time)...")
 def load_pipeline():
     setup_logging()
-    return RAGPipeline(get_settings())
+    pipe = RAGPipeline(get_settings())
+    reranker = getattr(pipe.retriever, "reranker", None)
+    if reranker is not None:
+        try:
+            reranker.score("warm up", ["warm up"])  # load now, so the first question is not the slow one
+        except Exception as exc:  # reported again, with the reason, on the first question
+            logging.getLogger(__name__).warning("Reranker did not load at start-up: %s", exc)
+    return pipe
 
 
 def safe_name(name):
@@ -20,15 +33,37 @@ def safe_name(name):
     return base or "upload.pdf"
 
 
-def show_sources(sources, retrieved):
+def show_trace(trace):
+    """What each retrieval stage did, so an unexpected answer can be explained."""
+    if not trace or trace.get("retriever") != "advanced":
+        return
+    with st.expander("How the passages were found"):
+        st.text(f"Question type: {trace['query_type']}")
+        for q in trace["queries"]:
+            st.text(f"Searched: {q}")
+        st.text(f"Candidates: vector {trace['vector_candidates']}, keyword {trace['keyword_candidates']}, "
+                f"merged {trace['merged']}, reranked by {trace.get('reranker') or 'NOT USED'}")
+        st.text("Seconds: " + ", ".join(f"{k} {v}" for k, v in trace["timings"].items()))
+
+
+def show_export(turn, index):
+    """Download buttons for one answer. Files are built only when a button is pressed."""
+    st.caption("Export this answer")
+    for column, (name, (extension, mime, build)) in zip(st.columns([1, 1, 1, 1, 4]), FORMATS.items()):
+        column.download_button(name, data=lambda build=build: build(turn), file_name=file_name(turn, extension),
+                               mime=mime, key=f"export-{index}-{extension}", on_click="ignore")
+
+
+def show_sources(sources, retrieved, trace=None):
     if sources:
         st.markdown("**Sources**")
         for s in sources:
-            st.text(f"[{s['n']}] {s['document']}  (page {s['pages']})")
+            st.text(f"[{s['label']}] {s['document']}  (page {s['pages']})")
+    show_trace(trace)
     with st.expander("Retrieved passages"):
         for i, hit in enumerate(retrieved, 1):
             m = hit["metadata"]
-            st.text(f"[{i}] {m['doc_name']} | page {m['pages']} | {m['content_type']} | score {hit['score']:.3f}")
+            st.text(f"[{label(i)}] {m['doc_name']} | page {m['pages']} | {m['content_type']} | score {hit['score']:.3f}")
             st.code(hit["text"], language=None, wrap_lines=True)
 
 
@@ -40,7 +75,7 @@ except Exception as exc:
 
 settings = pipe.s
 if not settings.api_key:
-    st.warning("GEMINI_API_KEY is not set. Add it to .env and restart: ingestion and chat need it.")
+    st.warning("AWS_BEARER_TOKEN_BEDROCK is not set. Add it to .env and restart: ingestion and chat need it.")
 
 with st.sidebar:
     st.header("Documents")
@@ -58,7 +93,7 @@ with st.sidebar:
         report = pipe.ingest(progress=lambda i, n, d: bar.progress(i / max(n, 1), f"{i}/{n} {d[-50:]}"))
         st.success(", ".join(f"{k}: {len(v)}" for k, v in report.items() if v) or "Nothing to ingest.")
         if report["pending"]:
-            st.warning("Daily Gemini quota reached. Press the button again after it resets.")
+            st.warning("Bedrock quota reached. Press the button again later; finished work is kept.")
 
     records = pipe.store.records()
     done = [r for r in records.values() if r["status"] == "ingested"]
@@ -78,21 +113,22 @@ with st.sidebar:
     types = st.multiselect("Content types", ["section", "paragraph", "table", "key_value", "toc"])
     top_k = st.slider("Passages to retrieve", 1, 15, settings.top_k)
 
-st.title("Police & Law document assistant")
+st.html(header_html())
 st.caption("Answers come only from the ingested documents. Check cited pages before relying on them.")
 history = st.session_state.setdefault("history", [])
-for turn in history:
+for index, turn in enumerate(history):
     with st.chat_message("user"):
         st.text(turn["question"])
-    with st.chat_message("assistant"):
+    with st.chat_message("assistant", avatar=CREST):
         st.markdown(turn["answer"])
-        show_sources(turn["sources"], turn["retrieved"])
+        show_sources(turn["sources"], turn["retrieved"], turn.get("trace"))
+        show_export(turn, index)
 
 question = st.chat_input("Ask a question about the documents", disabled=not settings.api_key)
 if question:
     with st.chat_message("user"):
         st.text(question)
-    with st.chat_message("assistant"):
+    with st.chat_message("assistant", avatar=CREST):
         try:
             with st.spinner("Searching and answering…"):
                 result = pipe.ask(question, top_k, documents or None, types or None)
@@ -103,5 +139,6 @@ if question:
             st.caption(f"Model: {result.get('model', 'none')}")
             if result.get("warning"):
                 st.warning(result["warning"])
-            show_sources(result["sources"], result["retrieved"])
-            history.append({"question": question, **result})
+            show_sources(result["sources"], result["retrieved"], result.get("trace"))
+            history.append({"question": question, "asked_at": datetime.now().strftime("%Y-%m-%d %H:%M"), **result})
+            show_export(history[-1], len(history) - 1)

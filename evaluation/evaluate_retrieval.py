@@ -7,6 +7,7 @@ import argparse
 import json
 import re
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -99,11 +100,15 @@ def online(settings, with_answers=True):
     queries = json.loads((HERE / "queries.json").read_text(encoding="utf-8"))
     rows = []
     for q in queries:
-        hits = pipe.retriever.retrieve(q["question"])
+        started = time.perf_counter()
+        hits, trace = pipe.retriever.retrieve_with_trace(q["question"])
         expected = q.get("expected", [])
         ranks = [next((i for i, h in enumerate(hits, 1) if matches(h, e)), None) for e in expected]
         row = {"id": q["id"], "type": q["type"], "question": q["question"],
-               "retrieved": [f"{h['metadata']['doc_name']} p.{h['metadata']['pages']}" for h in hits]}
+               "retrieved": [f"{h['metadata']['doc_name']} p.{h['metadata']['pages']}" for h in hits],
+               "retrieval_seconds": round(time.perf_counter() - started, 1),
+               "query_type": trace.get("query_type"), "searched": trace.get("queries"),
+               "retrieval_warnings": trace.get("warnings", [])}
         if expected:
             row["hit"] = all(ranks)  # multi-document questions need every expected source
             row["reciprocal_rank"] = round(sum(1 / r for r in ranks if r) / len(ranks), 3)
@@ -134,7 +139,7 @@ def online(settings, with_answers=True):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--online", action="store_true", help="run retrieval and answer checks (uses Gemini)")
+    parser.add_argument("--online", action="store_true", help="run retrieval and answer checks (uses Bedrock)")
     parser.add_argument("--retrieval-only", action="store_true", help="with --online, skip answer generation")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -155,7 +160,7 @@ def main():
 
     if args.online:
         if not settings.api_key:
-            print("GEMINI_API_KEY is not set: online evaluation skipped.")
+            print("AWS_BEARER_TOKEN_BEDROCK is not set: online evaluation skipped.")
         else:
             report["online"] = online(settings, not args.retrieval_only)
             for key in ("hit_rate", "mrr", "attribution_rate", "refusal_rate"):

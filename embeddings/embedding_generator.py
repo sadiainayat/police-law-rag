@@ -1,32 +1,69 @@
-"""gemini-embedding-001 with batching, throttling, retries, L2 normalisation and an on-disk cache."""
+"""Amazon Titan Text Embeddings v2 on Bedrock, with throttling, retries, L2 normalisation and an on-disk cache."""
 import hashlib
+import json
 import logging
 import math
 import random
 import re
 import sqlite3
+import threading
 import time
 from array import array
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 
 from chunking.recursive_chunker import estimate_tokens
 
 log = logging.getLogger(__name__)
 RETRYABLE = {408, 429, 500, 502, 503, 504}
+MAX_INPUT_CHARS = 45_000  # Titan v2 allows 50,000 characters or 8,192 tokens; keep a margin
 
 
 class QuotaExhausted(RuntimeError):
     """Daily quota is gone: waiting a few seconds will not help. Cached work is kept."""
 
 
-def make_client(settings):
+def _require_key(settings):
     if not settings.api_key:
-        raise RuntimeError("GEMINI_API_KEY is not set. Copy .env.example to .env and add your key.")
-    from google import genai
+        raise RuntimeError("AWS_BEARER_TOKEN_BEDROCK is not set. Copy .env.example to .env and add your Bedrock API key.")
 
+
+def make_client(settings):
+    """bedrock-runtime client for embeddings. boto3 reads the Bedrock API key from AWS_BEARER_TOKEN_BEDROCK."""
+    _require_key(settings)
+    import boto3
+    from botocore.config import Config
+
+    # Retries are done by call_with_retry; a timeout stops a stuck request from blocking ingestion.
+    config = Config(read_timeout=60, connect_timeout=10, retries={"max_attempts": 1, "mode": "standard"})
+    return boto3.client("bedrock-runtime", region_name=settings.aws_region, config=config)
+
+
+def make_chat_client(settings):
+    """OpenAI-compatible Chat Completions client pointed at Bedrock."""
+    _require_key(settings)
+    from openai import OpenAI
+
+    base_url = f"https://bedrock-runtime.{settings.aws_region}.amazonaws.com/openai/v1"
     # Without a cap, an overloaded model can hold a request open for minutes before the fallback gets a turn.
-    return genai.Client(api_key=settings.api_key, http_options=genai.types.HttpOptions(timeout=60_000))
+    return OpenAI(api_key=settings.api_key, base_url=base_url, timeout=60, max_retries=0)
+
+
+TRANSIENT_NAMES = {"EndpointConnectionError", "ConnectTimeoutError", "ReadTimeoutError", "APIConnectionError",
+                   "APITimeoutError"}
+
+
+def status_code(exc):
+    """HTTP status from an OpenAI, botocore or test exception, or None."""
+    status = getattr(exc, "status_code", None)
+    response = getattr(exc, "response", None)
+    if status is None and isinstance(response, dict):  # botocore ClientError
+        status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+    code = getattr(exc, "code", None)
+    if status is None and isinstance(code, int):
+        status = code
+    return status
 
 
 def call_with_retry(fn, max_retries, sleep=time.sleep):
@@ -34,17 +71,17 @@ def call_with_retry(fn, max_retries, sleep=time.sleep):
         try:
             return fn()
         except Exception as exc:
-            code = getattr(exc, "code", None)
+            code = status_code(exc)
             message = str(exc)
             if code == 429 and re.search(r"per ?day|PerDay", message, re.I):
                 raise QuotaExhausted(message[:500]) from exc
             transient = (code in RETRYABLE or isinstance(exc, (ConnectionError, TimeoutError))
-                         or type(exc).__module__.startswith("httpx"))
+                         or type(exc).__name__ in TRANSIENT_NAMES or type(exc).__module__.startswith("httpx"))
             if not transient or attempt == max_retries:
                 raise
             hinted = re.search(r"retry(?:Delay| in)['\": ]+(\d+(?:\.\d+)?)s", message, re.I)
             delay = float(hinted.group(1)) + 1 if hinted else min(60, 2 ** attempt + random.random())
-            log.warning("Gemini call failed (%s); retry %d/%d in %.0fs", code or type(exc).__name__,
+            log.warning("Bedrock call failed (%s); retry %d/%d in %.0fs", code or type(exc).__name__,
                         attempt + 1, max_retries, delay)
             sleep(delay)
 
@@ -55,18 +92,21 @@ class RateLimiter:
     def __init__(self, rpm, tpm, clock=time.monotonic, sleep=time.sleep):
         self.rpm, self.tpm, self.clock, self.sleep = rpm, tpm, clock, sleep
         self.events = deque()
+        self.lock = threading.Lock()  # embedding requests run in parallel threads
 
     def acquire(self, requests, tokens):
-        while True:
-            now = self.clock()
-            while self.events and now - self.events[0][0] >= 60:
-                self.events.popleft()
-            used_requests = sum(e[1] for e in self.events)
-            used_tokens = sum(e[2] for e in self.events)
-            if not self.events or (used_requests + requests <= self.rpm and used_tokens + tokens <= self.tpm):
-                self.events.append((now, requests, tokens))
-                return
-            self.sleep(max(0.5, 60 - (now - self.events[0][0])))
+        # Holding the lock while sleeping is intended: every other thread would have to wait for the window too.
+        with self.lock:
+            while True:
+                now = self.clock()
+                while self.events and now - self.events[0][0] >= 60:
+                    self.events.popleft()
+                used_requests = sum(e[1] for e in self.events)
+                used_tokens = sum(e[2] for e in self.events)
+                if not self.events or (used_requests + requests <= self.rpm and used_tokens + tokens <= self.tpm):
+                    self.events.append((now, requests, tokens))
+                    return
+                self.sleep(max(0.5, 60 - (now - self.events[0][0])))
 
 
 class EmbeddingGenerator:
@@ -84,25 +124,38 @@ class EmbeddingGenerator:
         self._client = self._client or make_client(self.s)
         return self._client
 
-    def _key(self, text, task):
-        raw = f"{self.s.embedding_model}|{self.s.embedding_dim}|{task}|{text}"
+    def _key(self, text, task=None):
+        # Titan v2 returns the same vector whatever the task, so documents and queries share cache entries.
+        raw = f"{self.s.embedding_model}|{self.s.embedding_dim}|{text}"
         return hashlib.sha256(raw.encode()).hexdigest()
 
-    def _call(self, texts, task):
-        from google.genai import types
-
-        config = types.EmbedContentConfig(task_type=task, output_dimensionality=self.s.embedding_dim)
-        tokens = sum(estimate_tokens(t) for t in texts)
+    def _embed_one(self, text):
+        if len(text) > MAX_INPUT_CHARS:
+            # Titan v2 rejects more than 8,192 tokens / 50,000 characters. Chunks are far smaller; this guards
+            # long pasted questions. Say so instead of failing or truncating silently.
+            log.warning("Embedding input of %d characters truncated to %d (Titan v2 limit)", len(text), MAX_INPUT_CHARS)
+            text = text[:MAX_INPUT_CHARS]
+        body = json.dumps({"inputText": text, "dimensions": self.s.embedding_dim, "normalize": True})
 
         def request():
-            self.limiter.acquire(len(texts), tokens)  # each input counts toward the request quota
-            return self.client.models.embed_content(model=self.s.embedding_model, contents=texts, config=config)
+            self.limiter.acquire(1, estimate_tokens(text))  # Titan takes one text per request
+            return self.client.invoke_model(modelId=self.s.embedding_model, body=body,
+                                            contentType="application/json", accept="application/json")
 
         response = call_with_retry(request, self.s.max_retries)
-        vectors = [e.values for e in response.embeddings]
+        return json.loads(response["body"].read())["embedding"]
+
+    def _call(self, texts, task):
+        # Titan v2 has no query/document task type, so `task` is unused here.
+        workers = max(1, min(self.s.embed_workers, len(texts)))
+        if workers == 1:
+            vectors = [self._embed_one(t) for t in texts]
+        else:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                vectors = list(pool.map(self._embed_one, texts))  # map keeps the input order
         if len(vectors) != len(texts) or any(len(v) != self.s.embedding_dim for v in vectors):
             raise RuntimeError("Unexpected embedding response shape")
-        # gemini-embedding-001 only returns unit-length vectors at 3072 dimensions, so normalise here.
+        # Titan already normalises when asked; normalise again so the store never depends on it.
         out = []
         for v in vectors:
             norm = math.sqrt(sum(x * x for x in v)) or 1.0

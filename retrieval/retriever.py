@@ -21,6 +21,10 @@ class Retriever:
             clauses.append({"content_type": {"$ne": "toc"}})  # contents pages match everything, answer nothing
         return clauses[0] if len(clauses) == 1 else {"$and": clauses}
 
+    def retrieve_with_trace(self, query, top_k=None, documents=None, content_types=None):
+        """Same interface as AdvancedRetriever, so the pipeline can use either."""
+        return self.retrieve(query, top_k, documents, content_types), {"retriever": "basic", "warnings": []}
+
     def retrieve(self, query, top_k=None, documents=None, content_types=None):
         if not query or not query.strip():
             raise ValueError("Query is empty")

@@ -1,0 +1,457 @@
+[
+ {
+  "group": "Section",
+  "question": "What is the punishment for theft under section 379 of the Pakistan Penal Code?",
+  "expect": "Penal Code",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Pakistan Penal Code (PPC),1860 (Under Review).pdf",
+   "Sindh Police law-and-rules 02 (scanned, untitled).",
+   "Pakistan Penal Code (PPC),1860 (Under Review).pdf"
+  ],
+  "warnings": [],
+  "seconds": 33.1
+ },
+ {
+  "group": "Section",
+  "question": "What are the duties of police under Article 4 of the Police Order 2002?",
+  "expect": "Police Order",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Police Order 2002 [police-order-2002-updated-vers]",
+   "Police-order-2002-English-Version.pdf",
+   "Police order (Amendment) Ordinance 2002 [Police-or"
+  ],
+  "warnings": [],
+  "seconds": 29.0
+ },
+ {
+  "group": "Section",
+  "question": "What is cyber terrorism under the Prevention of Electronic Crimes Act?",
+  "expect": "Electronic Crimes",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Prevention of Electronic Crimes Act, 2016.pdf",
+   "Prevention of Electronic Crimes Act, 2016.pdf",
+   "Prevention of Electronic Crimes Act, 2016.pdf"
+  ],
+  "warnings": [],
+  "seconds": 27.7
+ },
+ {
+  "group": "Section",
+  "question": "How does the Anti-Terrorism Act 1997 define terrorism?",
+  "expect": "Anti Terrorism",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Anti Terrorism Act (ATA),1997.pdf",
+   "Anti Terrorism Act (ATA),1997.pdf",
+   "Anti Terrorism Act (ATA),1997.pdf"
+  ],
+  "warnings": [],
+  "seconds": 30.1
+ },
+ {
+  "group": "Section",
+  "question": "What is the punishment for possessing narcotic substances under the Control of Narcotic Substances Act?",
+  "expect": "Narcotic",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Control of Narcotic Substances Act (CNSA), 1997.pd",
+   "Control of Narcotic Substances Act (CNSA), 1997.pd",
+   "Control of Narcotic Substances Act (CNSA), 1997.pd"
+  ],
+  "warnings": [],
+  "seconds": 26.3
+ },
+ {
+  "group": "Section",
+  "question": "What is the minimum age of marriage under the Sindh Child Marriages Restraint Act 2013?",
+  "expect": "Child Marriages",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Sindh Child Marriages Restraint Act, 2013.pdf",
+   "welfare_rules_2016_eng_0.pdf"
+  ],
+  "warnings": [],
+  "seconds": 26.8
+ },
+ {
+  "group": "Paragraph",
+  "question": "Who is competent to testify as a witness under the Qanun-e-Shahadat Order?",
+  "expect": "Qanun",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Qanun-e-Shahadat Order, 1984 (QSO).pdf",
+   "Qanun e Shahadat Order 1984 [qanun-e-shahadat-orde",
+   "Qanun-e-Shahadat Order, 1984 (QSO).pdf"
+  ],
+  "warnings": [],
+  "seconds": 28.3
+ },
+ {
+  "group": "Paragraph",
+  "question": "Who is the chief data officer under the Punjab Police data protection Standing Order?",
+  "expect": "Standing Order No. 02",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Standing Order No. 02 2024 - Data Protection of th",
+   "Standing Order No. 02 2024 - Data Protection of th",
+   "Standing Order No. 3 of 2018 - Distribution of Wor"
+  ],
+  "warnings": [],
+  "seconds": 23.2
+ },
+ {
+  "group": "Paragraph",
+  "question": "What are the functions of the Riot Management Police under Standing Order 03 of 2025?",
+  "expect": "Standing Order No. 03",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Standing Order No. 03 2025 - Functioning of Riot M",
+   "Standing Order No. 03 2025 - Functioning of Riot M",
+   "Standing Order No. 03 2025 - Functioning of Riot M"
+  ],
+  "warnings": [],
+  "seconds": 19.3
+ },
+ {
+  "group": "Paragraph",
+  "question": "How was the Crime Control Department of Punjab established?",
+  "expect": "Crime Control",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Notification - Establishment of Crime Control Depa",
+   "Career planning of officers [5-Career-planning-of-",
+   "Notification - Establishment of Crime Control Depa"
+  ],
+  "warnings": [],
+  "seconds": 112.2
+ },
+ {
+  "group": "Paragraph",
+  "question": "What does the Punjab Employees Efficiency, Discipline and Accountability Act 2006 treat as misconduct?",
+  "expect": "PUNJAB-E",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Punjab Employees Efficiency, Discipline and Accoun"
+  ],
+  "warnings": [],
+  "seconds": 76.2
+ },
+ {
+  "group": "Table",
+  "question": "What was the population of Pakistan in millions at the 1998 census?",
+  "expect": "Social_Indicators",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Social_Indicators_of_Pakistan_2016.pdf",
+   "Social_Indicators_of_Pakistan_2016.pdf",
+   "Social_Indicators_of_Pakistan_2016.pdf"
+  ],
+  "warnings": [],
+  "seconds": 54.7
+ },
+ {
+  "group": "Table",
+  "question": "In the Second Schedule entry for section 489-F, is the offence bailable and which court tries it?",
+  "expect": "LRR 107",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "LRR 107 - Amendment in Section 489-F of the Pakist",
+   "PPC 489-F Bail - 2025LHC2901.pdf",
+   "LRR 107 - Amendment in Section 489-F of the Pakist"
+  ],
+  "warnings": [],
+  "seconds": 59.7
+ },
+ {
+  "group": "Table",
+  "question": "What was the literacy rate in Pakistan according to the Social Indicators of Pakistan 2016?",
+  "expect": "Social_Indicators",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Social_Indicators_of_Pakistan_2016.pdf",
+   "Social_Indicators_of_Pakistan_2016.pdf",
+   "Social_Indicators_of_Pakistan_2016.pdf"
+  ],
+  "warnings": [],
+  "seconds": 49.7
+ },
+ {
+  "group": "Judgment",
+  "question": "What did the Lahore High Court decide in the section 489-F appeal 2025LHC8324?",
+  "expect": "489-F Appeal",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "PPC 489-F Appeal - 2025LHC8324.pdf",
+   "PPC 489-F Appeal - 2025LHC8324.pdf"
+  ],
+  "warnings": [],
+  "seconds": 55.4
+ },
+ {
+  "group": "Judgment",
+  "question": "What was decided in the section 302 appeal 2026LHC8859?",
+  "expect": "8859",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "PPC 302 Appeal - 2026LHC8859.pdf"
+  ],
+  "warnings": [],
+  "seconds": 56.7
+ },
+ {
+  "group": "Judgment",
+  "question": "What was the result of Criminal Appeal 27 of 2026 in the Islamabad High Court?",
+  "expect": "Criminal Appeal-27-2026",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Criminal Appeal-27-2026.pdf",
+   "Criminal Appeal-27-2026.pdf"
+  ],
+  "warnings": [],
+  "seconds": 55.2
+ },
+ {
+  "group": "Judgment",
+  "question": "What was decided in Abdul Haleem versus The State in the Peshawar High Court?",
+  "expect": "Abdul-Haleem",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "Cr.Appeal_1038-P_2025_-(Abdul-Haleem-Vs.-The-State",
+   "Cr.Appeal_1038-P_2025_-(Abdul-Haleem-Vs.-The-State"
+  ],
+  "warnings": [],
+  "seconds": 60.0
+ },
+ {
+  "group": "Scanned / OCR",
+  "question": "Who is eligible for benefits under the Punjab Police welfare rules 2016?",
+  "expect": "welfare_rules",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "welfare_rules_2016_eng_0.pdf",
+   "welfare_rules_2016_eng_0.pdf",
+   "welfare_rules_2016_eng_0.pdf"
+  ],
+  "warnings": [],
+  "seconds": 48.0
+ },
+ {
+  "group": "Scanned / OCR",
+  "question": "What topics were discussed in the one day workshop on Research and Development?",
+  "expect": "workshop",
+  "kind": "vague",
+  "rank": 1,
+  "top": [
+   "One day workshop on Research and Development [4-On",
+   "One day workshop on Research and Development [4-On"
+  ],
+  "warnings": [],
+  "seconds": 60.8
+ },
+ {
+  "group": "Exact term",
+  "question": "section 489-F dishonestly issuing a cheque",
+  "expect": "489-F",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "LRR 107 - Amendment in Section 489-F of the Pakist",
+   "LRR 107 - Amendment in Section 489-F of the Pakist"
+  ],
+  "warnings": [],
+  "seconds": 68.4
+ },
+ {
+  "group": "Exact term",
+  "question": "section 54-A Code of Criminal Procedure",
+  "expect": "LRR 135",
+  "kind": "normal",
+  "rank": 1,
+  "top": [
+   "LRR 135 - Amendment to section 54-A of the Code of",
+   "LRR 135 - Amendment to section 54-A of the Code of"
+  ],
+  "warnings": [],
+  "seconds": 68.5
+ },
+ {
+  "group": "Multi-document",
+  "question": "Compare who administers the police under the Balochistan Police Act 2011 and the Khyber Pakhtunkhwa Police Act 2017.",
+  "expect": "Balochistan",
+  "kind": "complex",
+  "rank": 2,
+  "top": [
+   "The Khyber Pakhtunkhwa Police Act, 2017.pdf",
+   "Balochistan Police Act 2011 , 2011.pdf",
+   "The Khyber Pakhtunkhwa Police Act, 2017.pdf"
+  ],
+  "warnings": [],
+  "seconds": 74.9
+ },
+ {
+  "group": "Multi-document",
+  "question": "What punishment does section 489-F of the Penal Code prescribe for a dishonoured cheque, and what concerns did the law reform report raise about it?",
+  "expect": "LRR 107",
+  "kind": "complex",
+  "rank": 1,
+  "top": [
+   "LRR 107 - Amendment in Section 489-F of the Pakist",
+   "LRR 107 - Amendment in Section 489-F of the Pakist",
+   "PPC 489-F Appeal - 2025LHC8324.pdf"
+  ],
+  "warnings": [],
+  "seconds": 65.8
+ },
+ {
+  "group": "Multi-document",
+  "question": "What changes did the Police Order Amendment Ordinance 2004 make to the Police Order 2002?",
+  "expect": "Ordinance 2004",
+  "kind": "complex",
+  "rank": 1,
+  "top": [
+   "Police order (Amendment) Ordinance 2004 [Police-or",
+   "Police order (Amendment) Ordinance 2004 [Police-or",
+   "Police order (Amendment) Ordinance 2004 [Police-or"
+  ],
+  "warnings": [],
+  "seconds": 81.3
+ },
+ {
+  "group": "Vague",
+  "question": "police powers?",
+  "expect": null,
+  "kind": "vague",
+  "rank": null,
+  "top": [
+   "Control of Narcotic Substances Act (CNSA), 1997.pd",
+   "Prevention of Electronic Crimes Act, 2016.pdf",
+   "Sindh Police law-and-rules 02 (scanned, untitled)."
+  ],
+  "warnings": [],
+  "seconds": 76.9
+ },
+ {
+  "group": "Vague",
+  "question": "bail",
+  "expect": null,
+  "kind": "vague",
+  "rank": null,
+  "top": [
+   "Jail Appeal-17-2025.pdf",
+   "Criminal Miscellaneous-1626-2025.pdf",
+   "Criminal Miscellaneous-1220-2026.pdf"
+  ],
+  "warnings": [],
+  "seconds": 75.2
+ },
+ {
+  "group": "Vague",
+  "question": "uniform",
+  "expect": "Uniform Regulations",
+  "kind": "vague",
+  "rank": 3,
+  "top": [
+   "KP Police Act 2017.pdf",
+   "The Khyber Pakhtunkhwa Police Act, 2017.pdf",
+   "Uniform Regulations 2026.pdf"
+  ],
+  "warnings": [],
+  "seconds": 66.0
+ },
+ {
+  "group": "Vague",
+  "question": "family pension",
+  "expect": "Pension",
+  "kind": "vague",
+  "rank": 1,
+  "top": [
+   "Guideline & Pension Rule for Family Pension Cases ",
+   "Amendments in Punjab Police Welfare Fund Regulatio",
+   "notice_dolphin_1793621639.pdf"
+  ],
+  "warnings": [],
+  "seconds": 94.2
+ },
+ {
+  "group": "Absent",
+  "question": "What is the monthly salary of a police constable in Sindh in 2026?",
+  "expect": null,
+  "refused": true,
+  "answer": "The answer is not available in the retrieved documents.",
+  "top": [
+   "AMENDMENTS IN THE POLICE RULES, 1934.pdf",
+   "Sindh Police law-and-rules 02 (scanned, untitled)."
+  ],
+  "seconds": 65.9
+ },
+ {
+  "group": "Absent",
+  "question": "What is the current corporate income tax rate for banking companies in Pakistan?",
+  "expect": null,
+  "refused": true,
+  "answer": "The answer is not available in the retrieved documents.",
+  "top": [
+   "Social_Indicators_of_Pakistan_2016.pdf",
+   "Social_Indicators_of_Pakistan_2016.pdf"
+  ],
+  "seconds": 56.4
+ },
+ {
+  "group": "Absent",
+  "question": "What speed limit applies on the Lahore to Islamabad motorway?",
+  "expect": null,
+  "refused": true,
+  "answer": "The answer is not available in the retrieved documents.",
+  "top": [
+   "Balochistan police Dept (Information Technology Ca",
+   "The Balochistan Police Department (Miscellaneous C"
+  ],
+  "seconds": 67.4
+ },
+ {
+  "group": "Absent",
+  "question": "Who won the 2018 general election in Pakistan?",
+  "expect": null,
+  "refused": true,
+  "answer": "The answer is not available in the retrieved documents.",
+  "top": [
+   "Police Sports Board.pdf",
+   "Standing Order No. 3 of 2018 - Distribution of Wor"
+  ],
+  "seconds": 68.9
+ },
+ {
+  "group": "Absent",
+  "question": "What is the penalty for tax evasion under the Income Tax Ordinance 2001?",
+  "expect": null,
+  "refused": true,
+  "answer": "The answer is not available in the retrieved documents.",
+  "top": [
+   "Control of Narcotic Substances Act (CNSA), 1997.pd",
+   "LRR 50 - Prohibition of Unauthorized Business of S"
+  ],
+  "seconds": 74.3
+ }
+]

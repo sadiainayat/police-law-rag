@@ -1,0 +1,7 @@
+# No "base" is set, so the app follows the system theme and can be switched under the menu > Settings.
+[theme.light]
+primaryColor = "#2E3192"            # the blue of the crest
+secondaryBackgroundColor = "#F4F5FB"
+
+[theme.dark]
+primaryColor = "#7478E6"            # a lighter shade of the same blue, readable on dark

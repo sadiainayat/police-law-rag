@@ -99,13 +99,36 @@ def cmd_ingest(settings, args):
     return 1 if report["failed"] or report["pending"] else 0
 
 
+def print_trace(trace):
+    """What each retrieval stage did, in the order of the pipeline."""
+    print("\n--- retrieval trace ---")
+    print(f"retriever       : {trace.get('retriever')}")
+    if trace.get("retriever") == "advanced":
+        print(f"query type      : {trace['query_type']}")
+        for q in trace["queries"]:
+            print(f"  searched      : {q}")
+        print(f"candidates      : vector {trace['vector_candidates']}, keyword {trace['keyword_candidates']}, "
+              f"merged {trace['merged']}")
+        print(f"reranker        : {trace.get('reranker') or 'NOT USED'}")
+        print(f"seconds         : {trace['timings']}")
+        for i, h in enumerate(trace["final"], 1):
+            print(f"  [{i}] {h['score']:.3f} {h['doc'][:55]} p.{h['pages']} "
+                  f"(found by {', '.join(f'{k}#{v}' for k, v in h['found_by'].items())}; "
+                  f"{h['parent_chunks']} chunk(s) of context)")
+    for w in trace.get("warnings", []):
+        print("  WARNING:", w)
+
+
 def cmd_query(settings, args):
     from pipeline import RAGPipeline
 
-    for h in RAGPipeline(settings).retriever.retrieve(args.question, args.top_k, args.doc, args.type):
+    hits, trace = RAGPipeline(settings).retriever.retrieve_with_trace(args.question, args.top_k, args.doc, args.type)
+    for h in hits:
         m = h["metadata"]
         print(f"\n{h['score']:.3f} | {m['doc_name']} p.{m['pages']} | {m['content_type']} | {m['section']}")
         print(h["text"][:600])
+    if args.trace:
+        print_trace(trace)
 
 
 def cmd_ask(settings, args):
@@ -116,10 +139,12 @@ def cmd_ask(settings, args):
     if result["sources"]:
         print("\nSources:")
         for s in result["sources"]:
-            print(f"  [{s['n']}] {s['document']}, page {s['pages']}")
+            print(f"  [{s['label']}] {s['document']}, page {s['pages']}")
     print("Model:", result.get("model", "none (nothing retrieved)"))
     if result.get("warning"):
         print("WARNING:", result["warning"])
+    if args.trace:
+        print_trace(result["trace"])
 
 
 def cmd_status(settings, args):
@@ -135,7 +160,7 @@ def cmd_status(settings, args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Intelligent RAG pipeline (Gemini + ChromaDB)")
+    parser = argparse.ArgumentParser(description="Intelligent RAG pipeline (Amazon Bedrock + ChromaDB)")
     parser.add_argument("-v", "--verbose", action="store_true")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("sample", help="copy the 20 representative PDFs into the input folder")
@@ -150,6 +175,7 @@ def main():
         p = sub.add_parser(name, help="retrieve chunks" if name == "query" else "answer a question")
         p.add_argument("question")
         p.add_argument("--top-k", type=int)
+        p.add_argument("--trace", action="store_true", help="show what each retrieval stage did")
         p.add_argument("--doc", action="append", help="restrict to a file name (repeatable)")
         p.add_argument("--type", action="append",
                        choices=["section", "paragraph", "table", "key_value", "toc"])
