@@ -392,3 +392,29 @@ def test_the_documents_own_paragraph_numbers_are_not_citations(settings):
     assert "warning" not in result                      # nothing here is a wrong citation, just paragraph numbers
     only_numbers = AnswerGenerator(settings, client=chat_client(lambda **kw: chat_reply("Dismissed [10, 11]."))).answer("q", hits)
     assert "no citations" in only_numbers["warning"]    # but an answer with no real citation is still flagged
+
+
+def test_backup_key_is_used_only_when_the_main_key_fails(settings):
+    class Rejected(Exception):
+        status_code = 401
+
+    class BadRequest(Exception):
+        status_code = 400
+
+    def failing(error):
+        def create(**kwargs):
+            raise error("no")
+        return chat_client(create)
+
+    backup = chat_client(lambda **kw: chat_reply("Yes [A]."))
+    hit = {"text": "t", "score": 1, "metadata": {"doc_name": "a.pdf", "pages": "1", "section": ""}}
+    settings.max_retries = 0
+
+    result = AnswerGenerator(settings, client=failing(Rejected), backup_client=backup).answer("q", [hit])
+    assert result["answer"] == "Yes [A]." and "backup key" in result["warning"]
+
+    healthy = AnswerGenerator(settings, client=backup, backup_client=failing(Rejected)).answer("q", [hit])
+    assert "backup key" not in healthy.get("warning", "")
+
+    with pytest.raises(BadRequest):  # a faulty request would fail with any key
+        AnswerGenerator(settings, client=failing(BadRequest), backup_client=backup).answer("q", [hit])

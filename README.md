@@ -37,6 +37,11 @@ The first extraction downloads Docling and OCR models (internet needed once).
 `.env` is git-ignored. Never put the key in code. All other settings (chunk size, overlap, top-k, models,
 rate limits) are listed in `.env.example`.
 
+**Backup key (optional).** `AWS_BEARER_TOKEN_BEDROCK_FALLBACK` is tried for the language model when the main key is
+rejected, throttled or cannot be reached, and the answer then says so. It is sent to the Bedrock Mantle endpoint, which
+does not offer Titan embeddings. A new question still needs the main key to be embedded, so the backup does not keep the
+app working if the main key is revoked or expired.
+
 **Privacy:** ingestion sends all chunk text to Amazon Bedrock, and questions send retrieved passages. Check that
 this is acceptable for your documents and that the chosen AWS region meets your data-residency needs.
 
@@ -111,6 +116,29 @@ user query -> query classifier (Ministral) -> vague: rewrite | complex: multi-qu
   int8 compression halves the time but changed the top chunk in 2 of 6 questions; shorter text (384 tokens) changed
   it in 2 of 6; scoring 30 chunks instead of 50 (`CANDIDATE_K=30`) took about 15 seconds and kept the top chunk in
   6 of 6 but changed some lower picks. The defaults favour accuracy. A GPU or a hosted reranker would remove the wait.
+## Guardrails and prompt injection
+
+The question, the text inside PDFs and therefore the model's answer are all treated as untrusted.
+
+| Layer | What it does | Where |
+|---|---|---|
+| Question check | Refuses attempts to override instructions, extract the prompt or keys, change the assistant's role or fake chat markers; strips invisible characters; limits length. Runs before any model call. | `guardrails/rules.py`, `pipeline.ask` |
+| Refused requests | Refuses requests for police officers' personal information (addresses, phone numbers, CNIC, family or bank details) and for ways to hack this or another system. Questions about privacy or cybercrime law are still answered. | `guardrails/rules.py` |
+| Source text | Neutralises fake tags and chat tokens; removes sentences that give orders to the model; reminds the model that sources are not instructions. | `generation/answer_generator.py` |
+| System prompt | Never reveal the instructions, change role, or output links, images or HTML. | `generation/answer_generator.py` |
+| Answer check | Removes images, HTML and web links not found in the sources; blocks an answer that repeats the system prompt. | `guardrails/rules.py` |
+| Ingestion | Records documents that contain instruction-like text in the ingestion status. | `pipeline.py` |
+| Misuse limits | Questions per minute (per browser session), upload size, page and file count, password-protected and damaged files. | `app.py` |
+
+Every action is shown as a warning or logged. Settings: `GUARDRAILS`, `MAX_QUESTION_CHARS`, `QUESTIONS_PER_MINUTE`,
+`MAX_UPLOAD_MB`, `MAX_UPLOAD_FILES`.
+
+**What this does not do.** The rules recognise known English wordings; a cleverly or differently worded attack, or one
+in Urdu, can get past them, and no prompt can force a model to behave. A document that simply states something false
+is not an injection and will be quoted. There is no user login, and the rate limit is per browser session, so it does
+not stop a determined user. For a deployment, add authentication and consider Amazon Bedrock Guardrails as a further
+managed layer.
+
 ## Scaling to all 249 PDFs
 
 No code change is needed:

@@ -1,4 +1,7 @@
 # No "base" is set, so the app follows the system theme and can be switched under the menu > Settings.
+[theme]
+baseFontSize = 19                   # Streamlit's default is 16; raise or lower to taste
+
 [theme.light]
 primaryColor = "#2E3192"            # the blue of the crest
 secondaryBackgroundColor = "#F4F5FB"

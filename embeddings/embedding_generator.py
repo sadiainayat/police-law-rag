@@ -50,6 +50,15 @@ def make_chat_client(settings):
     return OpenAI(api_key=settings.api_key, base_url=base_url, timeout=60, max_retries=0)
 
 
+def make_backup_chat_client(settings):
+    """Chat client for the backup key. It goes through the Bedrock Mantle endpoint, which has the language model
+    but not the Titan embedding model, so embeddings have no backup."""
+    from openai import OpenAI
+
+    base_url = f"https://bedrock-mantle.{settings.aws_region}.api.aws/v1"
+    return OpenAI(api_key=settings.backup_api_key, base_url=base_url, timeout=60, max_retries=0)
+
+
 TRANSIENT_NAMES = {"EndpointConnectionError", "ConnectTimeoutError", "ReadTimeoutError", "APIConnectionError",
                    "APITimeoutError"}
 

@@ -7,6 +7,7 @@ from chunking.chunking_router import CHUNKER_VERSION, route_and_chunk
 from embeddings.embedding_generator import EmbeddingGenerator, QuotaExhausted
 from gateway.pdf_extractor import EXTRACTOR_VERSION, GATEWAY_VERSION, extract_document, file_sha256
 from generation.answer_generator import AnswerGenerator
+from guardrails.rules import check_question, find_injection
 from retrieval.hybrid_retriever import AdvancedRetriever
 from retrieval.retriever import Retriever
 from vector_db.chroma_store import ChromaStore
@@ -82,6 +83,12 @@ class RAGPipeline:
             raise ValueError("no chunks produced")
         for c in chunks:
             c["metadata"]["embedding_model"] = self.s.embedding_model
+        if self.s.guardrails and (suspicious := [c for c in chunks if find_injection(c["text"])]):
+            # The text is stored as it is; it is neutralised on the way into the prompt. This records that it is there.
+            note = (f"{len(suspicious)} passage(s) contain instruction-like text (pages "
+                    f"{', '.join(sorted({c['metadata']['pages'] for c in suspicious})[:8])}): possible prompt injection")
+            extraction["warnings"].insert(0, note)
+            log.warning("%s: %s", doc_id, note)
         vectors = self.embedder.embed_documents([c["text"] for c in chunks])
         self.store.replace_document(doc_id, chunks, vectors)  # only after every embedding succeeded
         info = extraction["classification"]
@@ -100,6 +107,14 @@ class RAGPipeline:
         return gone
 
     def ask(self, question, top_k=None, documents=None, content_types=None):
+        if self.s.guardrails:  # checked before any model call, so a refused question costs nothing
+            allowed, question, reason = check_question(question, self.s.max_question_chars)
+            if not allowed:
+                log.warning("Question refused: %s", reason)
+                return {"answer": f"I can't process that question because {reason}. Please ask about the content of the "
+                                  "police and legal documents.",
+                        "sources": [], "found": False, "model": "none", "blocked": True, "retrieved": [],
+                        "warning": f"Blocked by guardrails: {reason}.", "trace": {"retriever": "blocked", "warnings": []}}
         hits, trace = self.retriever.retrieve_with_trace(question, top_k, documents, content_types)
         result = self.generator.answer(question, hits)
         # Problems found while retrieving (a model that was down, a reranker that did not load) must reach the user.

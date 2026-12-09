@@ -1,6 +1,7 @@
 """Streamlit UI: streamlit run app.py"""
 import logging
 import re
+import time
 from datetime import datetime
 
 import streamlit as st
@@ -9,6 +10,7 @@ from config.settings import get_settings, setup_logging
 from export.branding import POLICE_NAME, header_html, logo_path
 from export.exporters import FORMATS, file_name
 from generation.answer_generator import label
+from guardrails.rules import allow_request, check_upload
 from pipeline import RAGPipeline, discover
 
 CREST = str(logo_path("police")) if logo_path("police") else None
@@ -81,10 +83,13 @@ with st.sidebar:
     st.header("Documents")
     uploads = st.file_uploader("Upload PDFs", type="pdf", accept_multiple_files=True)
     if st.button("Ingest documents", type="primary", disabled=not settings.api_key):
-        for upload in uploads or []:
+        if len(uploads or []) > settings.max_upload_files:
+            st.error(f"Only the first {settings.max_upload_files} files are accepted at a time.")
+        for upload in (uploads or [])[:settings.max_upload_files]:
             data = upload.getvalue()
-            if not data.startswith(b"%PDF"):
-                st.error(f"{upload.name} is not a PDF; skipped.")
+            problem = check_upload(data, settings.max_upload_mb)
+            if problem:
+                st.error(f"{safe_name(upload.name)} skipped: {problem}.")
                 continue
             target = settings.input_dir / "uploads" / safe_name(upload.name)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -124,8 +129,12 @@ for index, turn in enumerate(history):
         show_sources(turn["sources"], turn["retrieved"], turn.get("trace"))
         show_export(turn, index)
 
-question = st.chat_input("Ask a question about the documents", disabled=not settings.api_key)
-if question:
+question = st.chat_input("Ask a question about the documents", disabled=not settings.api_key,
+                         max_chars=settings.max_question_chars if settings.guardrails else None)
+if question and settings.guardrails and not allow_request(st.session_state.setdefault("asked", []),
+                                                           settings.questions_per_minute, time.monotonic()):
+    st.warning(f"Too many questions: the limit is {settings.questions_per_minute} per minute. Please wait a moment.")
+elif question:
     with st.chat_message("user"):
         st.text(question)
     with st.chat_message("assistant", avatar=CREST):
@@ -133,7 +142,9 @@ if question:
             with st.spinner("Searching and answering…"):
                 result = pipe.ask(question, top_k, documents or None, types or None)
         except Exception as exc:
-            st.error(f"Request failed: {exc}")
+            # Details (paths, service messages) go to the log, not to the screen.
+            logging.getLogger(__name__).error("Request failed", exc_info=True)
+            st.error(f"Request failed ({type(exc).__name__}). Details are in the terminal log.")
         else:
             st.markdown(result["answer"])
             st.caption(f"Model: {result.get('model', 'none')}")

@@ -75,10 +75,22 @@ class Settings:
 
     aws_region: str = field(default_factory=lambda: _str("AWS_REGION", "us-east-1"))
 
+    # Guardrails against prompt injection and misuse (guardrails/rules.py).
+    guardrails: bool = field(default_factory=lambda: _str("GUARDRAILS", "true").lower() == "true")
+    max_question_chars: int = field(default_factory=lambda: _int("MAX_QUESTION_CHARS", 1500))
+    questions_per_minute: int = field(default_factory=lambda: _int("QUESTIONS_PER_MINUTE", 10))
+    max_upload_mb: int = field(default_factory=lambda: _int("MAX_UPLOAD_MB", 80))
+    max_upload_files: int = field(default_factory=lambda: _int("MAX_UPLOAD_FILES", 20))
+
     @property
     def api_key(self):
         """Bedrock API key. boto3 reads the same AWS_BEARER_TOKEN_BEDROCK variable for embeddings."""
         return os.getenv("AWS_BEARER_TOKEN_BEDROCK")
+
+    @property
+    def backup_api_key(self):
+        """Optional second key, for the language model only (see make_backup_chat_client)."""
+        return os.getenv("AWS_BEARER_TOKEN_BEDROCK_FALLBACK")
 
 
 def get_settings() -> Settings:
